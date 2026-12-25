@@ -1,0 +1,16 @@
+Spam vs. Ham Email Classifier — evaluation report
+====================================================
+Dataset: Built-in demonstration dataset (not a large real-world corpus)
+Messages: 160 (80 ham, 80 spam)
+Split: 120 train / 40 test (stratified, seed 42)
+Vocabulary features: 1165
+
+Accuracy:  0.9500 (95.00%)
+Precision (spam): 0.9091
+Recall (spam):    1.0000
+F1 score (spam):  0.9524
+
+Confusion matrix (rows = actual, columns = predicted)
+                 Predicted ham    Predicted spam
+Actual ham                  18                 2
+Actual spam                  0                20

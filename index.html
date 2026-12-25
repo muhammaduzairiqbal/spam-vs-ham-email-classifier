@@ -1,0 +1,1228 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spam vs. Ham Email Classifier</title>
+  <meta name="description" content="Offline NLP coursework demo using Multinomial Naive Bayes to classify email as spam or ham.">
+  <style>
+    :root {
+      --navy: #071426;
+      --navy-2: #0c2340;
+      --panel: #ffffff;
+      --ink: #142238;
+      --muted: #607089;
+      --line: #dce4ef;
+      --amber: #f5b942;
+      --red: #dc3545;
+      --red-soft: #fff0f1;
+      --green: #14865f;
+      --green-soft: #eaf8f2;
+      --blue: #2477d4;
+      --shadow: 0 18px 45px rgba(7, 20, 38, .14);
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 0%, rgba(245,185,66,.18), transparent 28rem),
+        linear-gradient(180deg, #eef3f9 0%, #f8fafc 48%, #eef3f9 100%);
+      min-height: 100vh;
+    }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, textarea:focus-visible {
+      outline: 3px solid rgba(36,119,212,.35);
+      outline-offset: 2px;
+    }
+    .shell { width: min(1240px, calc(100% - 32px)); margin: 0 auto; }
+    header {
+      color: white;
+      background:
+        linear-gradient(120deg, rgba(7,20,38,.98), rgba(12,35,64,.96) 58%, rgba(91,35,35,.94)),
+        var(--navy);
+      border-bottom: 5px solid var(--amber);
+      padding: 34px 0 30px;
+    }
+    .header-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(320px, .75fr);
+      gap: 34px;
+      align-items: end;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 12px;
+      border: 1px solid rgba(255,255,255,.24);
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+      color: #ffe1a1;
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before {
+      content: "";
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 0 5px rgba(245,185,66,.16);
+    }
+    h1 {
+      margin: 16px 0 10px;
+      font-size: clamp(2.35rem, 5vw, 4.5rem);
+      line-height: .98;
+      letter-spacing: -.045em;
+    }
+    h1 span { color: var(--amber); }
+    .subtitle {
+      max-width: 760px;
+      margin: 0;
+      color: #d7e3f2;
+      font-size: clamp(1rem, 1.7vw, 1.22rem);
+      line-height: 1.55;
+    }
+    .header-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .header-stat {
+      padding: 16px;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 16px;
+      background: rgba(255,255,255,.075);
+      backdrop-filter: blur(8px);
+    }
+    .header-stat strong { display: block; font-size: 1.65rem; line-height: 1; }
+    .header-stat span { display: block; margin-top: 7px; color: #c8d7ea; font-size: .86rem; line-height: 1.35; }
+    main { padding: 28px 0 42px; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(360px, .95fr);
+      gap: 22px;
+      align-items: stretch;
+    }
+    .card {
+      background: rgba(255,255,255,.96);
+      border: 1px solid rgba(190,203,222,.75);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+    }
+    .card-heading {
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: flex-start;
+      margin-bottom: 18px;
+    }
+    .kicker {
+      margin: 0 0 6px;
+      color: var(--blue);
+      font-size: .76rem;
+      font-weight: 900;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    h2 { margin: 0; font-size: clamp(1.35rem, 2.3vw, 1.85rem); letter-spacing: -.025em; }
+    .card-heading p { margin: 7px 0 0; color: var(--muted); line-height: 1.5; }
+    .status-pill {
+      flex: 0 0 auto;
+      padding: 8px 11px;
+      border-radius: 999px;
+      background: #edf4ff;
+      color: #174f8d;
+      font-size: .8rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    label { display: block; margin-bottom: 9px; font-weight: 800; }
+    textarea {
+      width: 100%;
+      min-height: 190px;
+      resize: vertical;
+      padding: 17px;
+      border: 2px solid #cbd8e8;
+      border-radius: 16px;
+      background: #fbfdff;
+      color: var(--ink);
+      font-size: 1.03rem;
+      line-height: 1.55;
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+    textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(36,119,212,.12); outline: none; }
+    .input-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      margin: 9px 2px 16px;
+      color: var(--muted);
+      font-size: .88rem;
+    }
+    .button-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-weight: 850;
+      transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn-primary {
+      background: linear-gradient(135deg, #f7c65c, #efa51f);
+      color: #231600;
+      box-shadow: 0 10px 22px rgba(239,165,31,.28);
+    }
+    .btn-navy { background: var(--navy-2); color: white; }
+    .btn-soft { background: #edf2f8; color: #243a57; }
+    .btn-spam { background: var(--red-soft); color: #a51f2d; }
+    .btn-ham { background: var(--green-soft); color: #0d6849; }
+    .alert {
+      display: none;
+      margin-top: 16px;
+      padding: 13px 15px;
+      border: 1px solid #f2c94c;
+      border-radius: 13px;
+      background: #fff8df;
+      color: #6d5200;
+      line-height: 1.45;
+      font-weight: 700;
+    }
+    .alert.show { display: block; }
+    .demo-status {
+      display: none;
+      margin-top: 16px;
+      padding: 13px 15px;
+      border-radius: 13px;
+      background: #eaf2ff;
+      color: #174f8d;
+      font-weight: 800;
+      line-height: 1.45;
+    }
+    .demo-status.show { display: block; }
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 9px;
+      margin-top: 20px;
+    }
+    .pipeline-step {
+      padding: 12px 10px;
+      border-radius: 13px;
+      background: #f3f6fa;
+      text-align: center;
+      color: #40536d;
+      font-size: .82rem;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    .pipeline-step b {
+      display: grid;
+      place-items: center;
+      width: 27px; height: 27px;
+      margin: 0 auto 7px;
+      border-radius: 50%;
+      background: var(--navy-2);
+      color: white;
+      font-size: .8rem;
+    }
+    .result-card { position: relative; overflow: hidden; }
+    .result-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 7px;
+      background: linear-gradient(90deg, var(--green), var(--amber), var(--red));
+    }
+    .prediction-box {
+      padding: 22px;
+      border-radius: 18px;
+      background: #f3f6fa;
+      border: 1px solid var(--line);
+      text-align: center;
+      transition: background .2s ease, border-color .2s ease;
+    }
+    .prediction-box.spam { background: var(--red-soft); border-color: #f3b7bd; }
+    .prediction-box.ham { background: var(--green-soft); border-color: #a9dcc8; }
+    .prediction-label {
+      margin: 0;
+      color: var(--muted);
+      font-size: .8rem;
+      font-weight: 900;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .prediction {
+      margin: 7px 0 4px;
+      font-size: clamp(2.6rem, 6vw, 4.6rem);
+      line-height: 1;
+      letter-spacing: -.05em;
+      text-transform: uppercase;
+    }
+    .prediction.spam { color: var(--red); }
+    .prediction.ham { color: var(--green); }
+    .prediction-note { margin: 0; color: #52657e; line-height: 1.45; }
+    .probabilities { margin-top: 22px; display: grid; gap: 17px; }
+    .probability-head {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 7px;
+      font-weight: 850;
+    }
+    .track {
+      height: 15px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #e5ebf3;
+    }
+    .fill {
+      width: 50%;
+      height: 100%;
+      border-radius: inherit;
+      transition: width .55s ease;
+    }
+    .fill.spam { background: linear-gradient(90deg, #f08a93, var(--red)); }
+    .fill.ham { background: linear-gradient(90deg, #55bd94, var(--green)); }
+    .words { margin-top: 24px; }
+    .words h3, .evaluation h3 { margin: 0 0 11px; font-size: 1.02rem; }
+    .word-list { display: flex; flex-wrap: wrap; gap: 8px; min-height: 38px; }
+    .word-chip {
+      padding: 8px 11px;
+      border-radius: 999px;
+      background: #fff4d6;
+      border: 1px solid #f0d48a;
+      color: #6b4e00;
+      font-size: .88rem;
+      font-weight: 800;
+    }
+    .word-chip small { color: #92701c; font-weight: 700; }
+    .empty-words { color: var(--muted); line-height: 1.5; }
+    .section { margin-top: 22px; }
+    .evaluation-grid {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 22px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .metric {
+      padding: 17px 14px;
+      border-radius: 16px;
+      background: #f3f6fa;
+      border: 1px solid var(--line);
+      text-align: center;
+    }
+    .metric strong { display: block; font-size: 1.65rem; letter-spacing: -.03em; }
+    .metric span { display: block; margin-top: 5px; color: var(--muted); font-size: .84rem; font-weight: 750; line-height: 1.3; }
+    .model-facts {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .fact {
+      padding: 14px;
+      border-left: 4px solid var(--amber);
+      border-radius: 10px;
+      background: #fffaf0;
+      line-height: 1.45;
+    }
+    .fact strong { display: block; margin-bottom: 3px; }
+    .fact span { color: var(--muted); font-size: .92rem; }
+    table { width: 100%; border-collapse: separate; border-spacing: 6px; }
+    th, td {
+      padding: 14px 10px;
+      border-radius: 12px;
+      text-align: center;
+    }
+    th { background: var(--navy-2); color: white; font-size: .88rem; }
+    td { background: #f3f6fa; font-size: 1.35rem; font-weight: 900; }
+    td.good { background: var(--green-soft); color: var(--green); }
+    td.bad { background: var(--red-soft); color: var(--red); }
+    .matrix-note { margin: 10px 0 0; color: var(--muted); line-height: 1.55; }
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .how-card {
+      padding: 19px;
+      border-radius: 17px;
+      background: white;
+      border: 1px solid var(--line);
+      box-shadow: 0 10px 28px rgba(7,20,38,.07);
+    }
+    .how-card b {
+      display: grid;
+      place-items: center;
+      width: 36px; height: 36px;
+      margin-bottom: 13px;
+      border-radius: 11px;
+      background: var(--navy-2);
+      color: var(--amber);
+    }
+    .how-card h3 { margin: 0 0 8px; }
+    .how-card p { margin: 0; color: var(--muted); line-height: 1.55; }
+    .highlight { animation: pulse 1.1s ease 2; }
+    @keyframes pulse {
+      0%, 100% { box-shadow: var(--shadow); }
+      50% { box-shadow: 0 0 0 6px rgba(245,185,66,.45), var(--shadow); }
+    }
+    footer {
+      padding: 24px 0 34px;
+      color: #5d6f87;
+      text-align: center;
+      line-height: 1.55;
+    }
+
+    .feature-grid { display:grid; grid-template-columns: .92fr 1.08fr; gap:22px; }
+    .upload-zone {
+      border:2px dashed #a9bdd4; border-radius:18px; padding:24px; text-align:center;
+      background:linear-gradient(180deg,#fbfdff,#f1f6fc); transition:.18s ease;
+    }
+    .upload-zone.dragging { border-color:var(--amber); background:#fff8e6; transform:scale(1.01); }
+    .upload-icon { font-size:2.2rem; line-height:1; }
+    .upload-zone h3 { margin:12px 0 7px; font-size:1.2rem; }
+    .upload-zone p { margin:0 auto 16px; max-width:520px; color:var(--muted); line-height:1.55; }
+    .file-preview { display:none; margin-top:16px; padding:16px; border:1px solid var(--line); border-radius:15px; background:#f8fafc; }
+    .file-preview.show { display:block; }
+    .file-preview strong { overflow-wrap:anywhere; }
+    .file-meta { margin:7px 0; color:var(--muted); font-size:.92rem; line-height:1.5; overflow-wrap:anywhere; }
+    .file-body { max-height:150px; overflow:auto; white-space:pre-wrap; padding:12px; border-radius:11px; background:white; border:1px solid var(--line); line-height:1.5; }
+    .inbox-controls { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
+    .inbox-counts { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
+    .count-pill { padding:8px 11px; border-radius:999px; background:#edf2f8; font-weight:850; font-size:.86rem; }
+    .count-pill.spam { background:var(--red-soft); color:#a51f2d; }
+    .count-pill.ham { background:var(--green-soft); color:#0d6849; }
+    .simulation-note { padding:12px 14px; border-radius:13px; background:#fff8df; border:1px solid #f0d48a; color:#6d5200; line-height:1.5; font-weight:700; }
+    .inbox-feed { display:grid; gap:10px; max-height:390px; overflow:auto; margin-top:14px; padding-right:4px; }
+    .inbox-empty { padding:24px; border:1px dashed #cbd8e8; border-radius:15px; color:var(--muted); text-align:center; line-height:1.55; }
+    .inbox-item { width:100%; text-align:left; border:1px solid var(--line); background:white; border-radius:15px; padding:14px; display:grid; grid-template-columns:1fr auto; gap:12px; }
+    .inbox-item:hover { border-color:#a9bdd4; }
+    .inbox-item.selected { outline:3px solid rgba(245,185,66,.45); }
+    .inbox-from { display:block; color:var(--muted); font-size:.86rem; font-weight:750; }
+    .inbox-subject { display:block; margin:3px 0; font-weight:900; line-height:1.35; }
+    .inbox-snippet { display:block; color:var(--muted); font-size:.92rem; line-height:1.45; }
+    .class-badge { align-self:start; padding:7px 10px; border-radius:999px; font-size:.78rem; font-weight:950; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
+    .class-badge.spam { background:var(--red-soft); color:#a51f2d; }
+    .class-badge.ham { background:var(--green-soft); color:#0d6849; }
+    .inbox-detail { display:none; margin-top:14px; padding:15px; border-radius:14px; background:#f3f6fa; line-height:1.55; }
+    .inbox-detail.show { display:block; }
+    @media (max-width: 920px) {
+      .feature-grid { grid-template-columns: 1fr; }
+      .header-grid, .workspace, .evaluation-grid { grid-template-columns: 1fr; }
+      .metrics, .how-grid { grid-template-columns: repeat(2, 1fr); }
+      .model-facts { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 580px) {
+      .shell { width: min(100% - 20px, 1240px); }
+      header { padding: 26px 0; }
+      .card { padding: 18px; }
+      .header-stats, .metrics, .how-grid, .pipeline { grid-template-columns: 1fr 1fr; }
+      .card-heading { display: block; }
+      .status-pill { display: inline-block; margin-top: 12px; }
+      textarea { min-height: 170px; }
+      .btn { flex: 1 1 auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell header-grid">
+      <div>
+        <div class="eyebrow">NLP Final Project</div>
+        <h1>Spam vs. <span>Ham</span><br>Email Classifier</h1>
+        <p class="subtitle">A real machine-learning text classifier that learns word patterns from labelled emails, accepts uploaded email files, and demonstrates automatic inbox checking.</p>
+      </div>
+      <div class="header-stats" aria-label="Project summary">
+        <div class="header-stat"><strong id="stat-total">160</strong><span>built-in demonstration messages</span></div>
+        <div class="header-stat"><strong id="stat-accuracy">—</strong><span>held-out test accuracy</span></div>
+        <div class="header-stat"><strong>120 / 40</strong><span>train / test split</span></div>
+        <div class="header-stat"><strong>Offline</strong><span>no internet or sign-in needed</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="workspace" aria-label="Email classification workspace">
+      <article class="card">
+        <div class="card-heading">
+          <div>
+            <p class="kicker">Live classification</p>
+            <h2>Paste an email or message</h2>
+            <p>The model tokenises the text, counts word and two-word features, then compares the spam and ham probabilities.</p>
+          </div>
+          <span class="status-pill">Model trained in browser</span>
+        </div>
+
+        <label for="message">Email / message text</label>
+        <textarea id="message" placeholder="Example: Congratulations! Claim your free cash prize now..." spellcheck="true"></textarea>
+        <div class="input-meta">
+          <span id="count">0 characters · 0 words</span>
+          <span>Minimum: 3 meaningful words</span>
+        </div>
+
+        <div class="button-row">
+          <button class="btn btn-primary" id="classify" type="button">Classify Email</button>
+          <button class="btn btn-spam" id="sample-spam" type="button">Load Spam Sample</button>
+          <button class="btn btn-ham" id="sample-ham" type="button">Load Ham Sample</button>
+          <button class="btn btn-navy" id="full-demo" type="button">Run Full Demo</button>
+          <button class="btn btn-soft" id="clear" type="button">Clear</button>
+        </div>
+
+        <div class="alert" id="alert" role="alert"></div>
+        <div class="demo-status" id="demo-status" aria-live="polite"></div>
+
+        <div class="pipeline" aria-label="Classification pipeline">
+          <div class="pipeline-step"><b>1</b>Clean text</div>
+          <div class="pipeline-step"><b>2</b>Extract features</div>
+          <div class="pipeline-step"><b>3</b>Naive Bayes</div>
+          <div class="pipeline-step"><b>4</b>Prediction</div>
+        </div>
+      </article>
+
+      <article class="card result-card" aria-live="polite">
+        <div class="card-heading">
+          <div>
+            <p class="kicker">Model output</p>
+            <h2>Classification result</h2>
+            <p>Probabilities show how strongly the learned word patterns support each class.</p>
+          </div>
+        </div>
+
+        <div class="prediction-box" id="prediction-box">
+          <p class="prediction-label">Prediction</p>
+          <div class="prediction" id="prediction">Ready</div>
+          <p class="prediction-note" id="prediction-note">Load a sample or paste a message, then press Classify Email.</p>
+        </div>
+
+        <div class="probabilities">
+          <div>
+            <div class="probability-head"><span>Spam probability</span><span id="spam-value">50.0%</span></div>
+            <div class="track"><div class="fill spam" id="spam-bar"></div></div>
+          </div>
+          <div>
+            <div class="probability-head"><span>Ham probability</span><span id="ham-value">50.0%</span></div>
+            <div class="track"><div class="fill ham" id="ham-bar"></div></div>
+          </div>
+        </div>
+
+        <div class="words">
+          <h3>Top indicative words &amp; phrases</h3>
+          <div class="word-list" id="word-list">
+            <span class="empty-words">After classification, the words that most influenced the decision will appear here.</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+
+    <section class="section feature-grid" id="upload-inbox" aria-label="Email upload and live inbox simulation">
+      <article class="card">
+        <div class="card-heading">
+          <div>
+            <p class="kicker">File upload</p>
+            <h2>Upload an email file</h2>
+            <p>Choose or drop a <strong>.txt</strong> or <strong>.eml</strong> file. It is read locally in this browser and classified by the same model.</p>
+          </div>
+          <span class="status-pill">Max 1 MB</span>
+        </div>
+        <div class="upload-zone" id="upload-zone">
+          <div class="upload-icon" aria-hidden="true">✉️</div>
+          <h3>Drag and drop an email here</h3>
+          <p>The parser extracts the sender, subject and readable body, removes HTML formatting, and then runs the Spam vs. Ham prediction.</p>
+          <input id="file-input" type="file" accept=".txt,.eml,text/plain,message/rfc822" hidden>
+          <div class="button-row" style="justify-content:center">
+            <button class="btn btn-primary" id="choose-file" type="button">Choose .txt / .eml File</button>
+            <button class="btn btn-spam" id="sample-eml" type="button">Try Sample .eml</button>
+            <button class="btn btn-ham" id="sample-txt" type="button">Try Sample .txt</button>
+          </div>
+        </div>
+        <div class="alert" id="upload-alert" role="alert"></div>
+        <div class="file-preview" id="file-preview" aria-live="polite">
+          <strong id="file-name"></strong>
+          <div class="file-meta" id="file-meta"></div>
+          <div class="file-body" id="file-body"></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-heading">
+          <div>
+            <p class="kicker">Automatic checking demo</p>
+            <h2>Live inbox simulation</h2>
+            <p>Sample emails arrive one by one and are classified immediately, showing how automatic inbox checking would work.</p>
+          </div>
+          <span class="status-pill">Simulation</span>
+        </div>
+        <div class="simulation-note">This is a classroom simulation using sample emails. It is not connected to a real Gmail account.</div>
+        <div class="inbox-controls" style="margin-top:14px">
+          <button class="btn btn-primary" id="inbox-toggle" type="button">Start Live Inbox</button>
+          <button class="btn btn-soft" id="inbox-reset" type="button">Reset Inbox</button>
+          <div class="inbox-counts" aria-live="polite">
+            <span class="count-pill" id="inbox-total">0 received</span>
+            <span class="count-pill spam" id="inbox-spam-count">0 spam</span>
+            <span class="count-pill ham" id="inbox-ham-count">0 ham</span>
+          </div>
+        </div>
+        <div class="inbox-feed" id="inbox-feed">
+          <div class="inbox-empty" id="inbox-empty">Press <strong>Start Live Inbox</strong>. A new sample email will arrive every two seconds and receive a Spam or Ham badge automatically.</div>
+        </div>
+        <div class="inbox-detail" id="inbox-detail" aria-live="polite"></div>
+      </article>
+    </section>
+
+    <section class="section evaluation-grid" id="evaluation" aria-label="Model evaluation">
+      <article class="card">
+        <div class="card-heading">
+          <div>
+            <p class="kicker">Real evaluation</p>
+            <h2>Training and test performance</h2>
+            <p>These values are calculated from the included dataset using the same deterministic split as the Python program.</p>
+          </div>
+          <span class="status-pill">Seed 42</span>
+        </div>
+        <div class="metrics">
+          <div class="metric"><strong id="metric-accuracy">—</strong><span>Accuracy</span></div>
+          <div class="metric"><strong id="metric-precision">—</strong><span>Precision (spam)</span></div>
+          <div class="metric"><strong id="metric-recall">—</strong><span>Recall (spam)</span></div>
+          <div class="metric"><strong id="metric-f1">—</strong><span>F1 score (spam)</span></div>
+        </div>
+        <div class="model-facts">
+          <div class="fact"><strong>Dataset</strong><span id="fact-dataset">160 messages: 80 spam and 80 ham.</span></div>
+          <div class="fact"><strong>Algorithm</strong><span>Multinomial Naive Bayes with Laplace smoothing.</span></div>
+          <div class="fact"><strong>Features</strong><span id="fact-features">Word unigrams and adjacent bigrams.</span></div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-heading">
+          <div>
+            <p class="kicker">Confusion matrix</p>
+            <h2>40 held-out test emails</h2>
+          </div>
+        </div>
+        <table aria-label="Confusion matrix">
+          <thead>
+            <tr><th>Actual \ Predicted</th><th>Ham</th><th>Spam</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Actual ham</th><td class="good" id="cm-tn">—</td><td class="bad" id="cm-fp">—</td></tr>
+            <tr><th>Actual spam</th><td class="bad" id="cm-fn">—</td><td class="good" id="cm-tp">—</td></tr>
+          </tbody>
+        </table>
+        <p class="matrix-note" id="matrix-note">The matrix shows correct predictions on the diagonal and classification errors off the diagonal.</p>
+      </article>
+    </section>
+
+    <section class="section" aria-label="How the classifier works">
+      <div class="how-grid">
+        <article class="how-card"><b>1</b><h3>Preprocessing</h3><p>Text is lowercased, punctuation is removed, stop words are filtered, and useful words and numbers are kept.</p></article>
+        <article class="how-card"><b>2</b><h3>Feature extraction</h3><p>Single words and adjacent two-word phrases become count features, such as “free”, “claim”, and “free cash”.</p></article>
+        <article class="how-card"><b>3</b><h3>Naive Bayes learning</h3><p>The model learns how often each feature appears in spam compared with ham, using Laplace smoothing for unseen words.</p></article>
+        <article class="how-card"><b>4</b><h3>Probability decision</h3><p>Log probabilities are combined for the new email. The class with the higher final probability becomes the prediction.</p></article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell">
+    Built-in demonstration dataset only: the results prove the NLP pipeline on this included data, not performance on every real-world inbox.<br>
+    Spam vs. Ham Email Classifier · Multinomial Naive Bayes · Fully offline classroom demo
+  </footer>
+
+  <script>
+    "use strict";
+
+    const DATASET = /* DATASET_START */ [{"label": "ham", "text": "Please update the shared spreadsheet with this week's attendance and task progress.", "split": "train"}, {"label": "spam", "text": "Limited-time offer! You can receive a holiday package. Please enter your bank details to receive it.", "split": "test"}, {"label": "ham", "text": "Hi Ayesha, please organise the group task list next Monday in the computer lab. Let me know if the time is suitable.", "split": "test"}, {"label": "ham", "text": "Hi Hassan, please revise the final slides after lunch today in the study room. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Get a university degree without classes or exams. Fast certificate delivery for a low fee.", "split": "test"}, {"label": "ham", "text": "Your library book is due next Monday. You can renew it online if you need more time.", "split": "train"}, {"label": "ham", "text": "Hi Omar, please discuss the research proposal after the seminar at the campus cafe. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "Hello Maryam, the group presentation rehearsal is planned for tomorrow after the lecture.", "split": "train"}, {"label": "ham", "text": "Hi Ayesha, please check the assignment draft after the seminar near the main hall. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "Hi Ahmed, the project meeting is moved to three o'clock tomorrow. Please bring the updated report.", "split": "train"}, {"label": "spam", "text": "Earn passive income while sleeping. Join thousands of winners using this proven money method.", "split": "train"}, {"label": "spam", "text": "Your mobile number won a shopping voucher. Text CLAIM and follow the link to collect it.", "split": "train"}, {"label": "spam", "text": "Exclusive deal! You can receive free premium access. Please click the link and claim it now.", "split": "train"}, {"label": "ham", "text": "Hi Ayesha, please prepare the class presentation on Friday afternoon in the conference room. Let me know if the time is suitable.", "split": "test"}, {"label": "spam", "text": "Cheap medicine online with huge discounts. Order now, no prescription needed, fast secret delivery.", "split": "train"}, {"label": "ham", "text": "Hi Zainab, please organise the group task list after lunch today in the conference room. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "Hi Hassan, please update the meeting notes next Monday in the library. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Claim compensation for an accident you may not remember. Reply now to start your cash claim.", "split": "test"}, {"label": "ham", "text": "Our project supervisor asked us to improve the dataset description and evaluation section.", "split": "train"}, {"label": "ham", "text": "Hi Noor, please plan the lab demonstration after the seminar in the library. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Final warning: unusual login detected. Enter your username and password to secure your account now.", "split": "train"}, {"label": "ham", "text": "Your passport renewal application has been received. Processing normally takes three weeks.", "split": "train"}, {"label": "spam", "text": "Exclusive deal! You can receive a shopping voucher. Please pay the small processing fee immediately.", "split": "train"}, {"label": "ham", "text": "Our team completed the first prototype and will demonstrate it during tomorrow's review.", "split": "train"}, {"label": "spam", "text": "Send gift cards to unlock your frozen account. Our support team needs the codes immediately.", "split": "train"}, {"label": "ham", "text": "Dear students, the university will remain closed on Monday for a public holiday.", "split": "test"}, {"label": "spam", "text": "You are selected! You can receive a holiday package. Please pay the small processing fee immediately.", "split": "test"}, {"label": "spam", "text": "Premium dating membership is free today. Meet local people instantly with no registration fee.", "split": "test"}, {"label": "spam", "text": "Exclusive deal! You can receive a free tablet. Please register now and collect your reward.", "split": "train"}, {"label": "spam", "text": "Your package delivery failed. Pay a small redelivery fee through this link to release your parcel.", "split": "train"}, {"label": "ham", "text": "Your assignment feedback is available on the university portal. Please review the comments before Friday.", "split": "train"}, {"label": "spam", "text": "Your loan is pre-approved with no documents and no credit check. Apply now for instant cash.", "split": "train"}, {"label": "ham", "text": "Hi Fatima, I found the research article you requested and attached it to this message.", "split": "train"}, {"label": "ham", "text": "The scholarship application deadline is next month. Prepare your transcript and recommendation letters.", "split": "train"}, {"label": "spam", "text": "Special pharmacy sale: buy one get three free. Discreet delivery and no questions asked.", "split": "train"}, {"label": "spam", "text": "Congratulations! You have won a free smartphone. Click the link now to claim your prize before it expires.", "split": "train"}, {"label": "ham", "text": "Hi Hassan, please organise the group task list this evening at the department office. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Congratulations! You can receive a free tablet. Please click the link and claim it now.", "split": "test"}, {"label": "ham", "text": "Hi Hamza, please prepare the class presentation tomorrow morning at the department office. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "You have an unclaimed tax refund. Submit your account information now to receive the payment.", "split": "test"}, {"label": "spam", "text": "Free vacation voucher reserved in your name. Call now and pay only a small booking charge.", "split": "train"}, {"label": "spam", "text": "Great news! You can receive a free tablet. Please enter your bank details to receive it.", "split": "train"}, {"label": "spam", "text": "Cheap airline tickets at unbelievable prices. Send payment today to reserve your secret fare.", "split": "train"}, {"label": "spam", "text": "Your lottery ticket is the winning number. Contact our agent and pay the release fee to collect cash.", "split": "test"}, {"label": "ham", "text": "Hello, your internet connection appointment is scheduled for tomorrow between ten and twelve.", "split": "train"}, {"label": "ham", "text": "Dear students, tomorrow's NLP lecture will start at nine in room twelve. Bring your notebooks.", "split": "train"}, {"label": "spam", "text": "Final chance! You can receive a shopping voucher. Please reply today before the offer expires.", "split": "train"}, {"label": "ham", "text": "Hi Usman, please organise the group task list at four o'clock near the main hall. Let me know if the time is suitable.", "split": "test"}, {"label": "spam", "text": "Become rich with forex signals that never lose. Join the VIP group and start earning today.", "split": "test"}, {"label": "ham", "text": "Hi Ali, please organise the group task list after the seminar in room eight. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Winner alert! You can receive a free tablet. Please call our agent before midnight.", "split": "train"}, {"label": "ham", "text": "The career fair will host technology companies in the main hall next Wednesday.", "split": "test"}, {"label": "ham", "text": "Hi Hamza, please plan the lab demonstration this evening in room eight. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Make money from home with no experience. Earn $900 every week using this secret system.", "split": "test"}, {"label": "ham", "text": "Hi Ali, please prepare the class presentation at four o'clock in the study room. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "Hi Omar, please review the project report this evening near the main hall. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "You are selected! You can receive a luxury watch. Please register now and collect your reward.", "split": "train"}, {"label": "spam", "text": "Your credit score can be repaired overnight. Pay our expert fee and remove every bad record.", "split": "train"}, {"label": "ham", "text": "Hello Sara, can we meet in the library after class to prepare the presentation slides together?", "split": "train"}, {"label": "ham", "text": "The department seminar on data science is scheduled for Thursday afternoon in the main auditorium.", "split": "test"}, {"label": "ham", "text": "Hi Ali, please discuss the research proposal after lunch today at the department office. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Congratulations! You can receive free premium access. Please call our agent before midnight.", "split": "train"}, {"label": "spam", "text": "Great news! You can receive a luxury watch. Please pay the small processing fee immediately.", "split": "test"}, {"label": "spam", "text": "Limited-time offer! You can receive a cash bonus. Please call our agent before midnight.", "split": "train"}, {"label": "spam", "text": "Limited-time offer! You can receive a luxury watch. Please confirm your password to unlock it.", "split": "train"}, {"label": "spam", "text": "Final chance! You can receive a free tablet. Please send your card details for delivery.", "split": "test"}, {"label": "spam", "text": "Congratulations, your email was chosen in our international draw. Reply with your details to claim the prize.", "split": "train"}, {"label": "spam", "text": "Winner notification: claim your cash prize by paying the processing fee through the link below.", "split": "train"}, {"label": "ham", "text": "Hi Ali, please revise the final slides on Friday afternoon near the main hall. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Win a luxury holiday for two. Enter your card details today to claim this limited prize.", "split": "train"}, {"label": "spam", "text": "Act fast! You can receive a free tablet. Please pay the small processing fee immediately.", "split": "train"}, {"label": "spam", "text": "Congratulations! You can receive a gift card. Please confirm your password to unlock it.", "split": "train"}, {"label": "spam", "text": "Winner alert! You can receive a jackpot prize. Please pay the small processing fee immediately.", "split": "train"}, {"label": "ham", "text": "Please find the meeting agenda attached. We will discuss the budget, timeline, and project risks.", "split": "train"}, {"label": "spam", "text": "You are selected! You can receive a free tablet. Please confirm your password to unlock it.", "split": "train"}, {"label": "ham", "text": "Hi Noor, please check the assignment draft next Monday at the campus cafe. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "Your train ticket for Lahore is confirmed. The departure time is eight fifteen in the morning.", "split": "train"}, {"label": "spam", "text": "Free gift card waiting for you. Click now, confirm your mobile number, and claim the reward.", "split": "train"}, {"label": "ham", "text": "The IT department will perform system maintenance on Saturday night. Save your work before leaving.", "split": "train"}, {"label": "ham", "text": "Hi Ayesha, please update the meeting notes at four o'clock in room eight. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "Hi Noor, please organise the group task list before the lecture in the study room. Let me know if the time is suitable.", "split": "test"}, {"label": "spam", "text": "Act fast! You can receive a shopping voucher. Please click the link and claim it now.", "split": "test"}, {"label": "spam", "text": "Final chance! You can receive a luxury watch. Please call our agent before midnight.", "split": "train"}, {"label": "ham", "text": "Hi Omar, please check the assignment draft before the lecture in room eight. Let me know if the time is suitable.", "split": "test"}, {"label": "spam", "text": "Great news! You can receive a holiday package. Please click the link and claim it now.", "split": "test"}, {"label": "spam", "text": "Exclusive deal! You can receive a jackpot prize. Please reply today before the offer expires.", "split": "train"}, {"label": "ham", "text": "Hi Ali, please update the meeting notes next Monday in the conference room. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Act now to receive a free laptop. Complete a short survey and enter your card for shipping.", "split": "test"}, {"label": "ham", "text": "Hi Hamza, please check the assignment draft at four o'clock in the conference room. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Work only two hours daily and earn a full salary. Register now for this amazing online job.", "split": "test"}, {"label": "spam", "text": "Urgent payment request from the director. Buy gift cards now and send the codes secretly.", "split": "train"}, {"label": "ham", "text": "Reminder: the final project proposal must be submitted before five o'clock on Friday.", "split": "test"}, {"label": "spam", "text": "Claim your free casino bonus and spin to win real cash. No deposit required for new players.", "split": "train"}, {"label": "spam", "text": "Double your cryptocurrency in seven days. Guaranteed profit if you invest before midnight.", "split": "train"}, {"label": "spam", "text": "Congratulations! You can receive a cash bonus. Please send your card details for delivery.", "split": "train"}, {"label": "spam", "text": "Act fast! You can receive a holiday package. Please reply today before the offer expires.", "split": "test"}, {"label": "spam", "text": "Winner alert! You can receive a holiday package. Please register now and collect your reward.", "split": "train"}, {"label": "ham", "text": "Hi Hassan, please prepare the class presentation before the lecture at the campus cafe. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "Hi Usman, please update the meeting notes before the lecture at the department office. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Free streaming account with every movie unlocked. Enter your email password to activate access.", "split": "train"}, {"label": "ham", "text": "Hi Usman, please plan the lab demonstration after the seminar in the conference room. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "Hi Ali, please review the project report tomorrow morning in the library. Let me know if the time is suitable.", "split": "test"}, {"label": "spam", "text": "Limited offer: designer watches at ninety percent discount. Buy now before the stock disappears.", "split": "train"}, {"label": "spam", "text": "Final chance! You can receive a holiday package. Please confirm your password to unlock it.", "split": "train"}, {"label": "ham", "text": "Hi Hamza, please update the meeting notes after lunch today near the main hall. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Congratulations! You can receive a luxury watch. Please reply today before the offer expires.", "split": "train"}, {"label": "ham", "text": "Hi Noor, please update the meeting notes on Friday afternoon in the computer lab. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "Dear Professor, I could not attend today's class because of illness. Please share the lecture notes.", "split": "test"}, {"label": "ham", "text": "Hi Omar, please plan the lab demonstration at four o'clock in the computer lab. Let me know if the time is suitable.", "split": "test"}, {"label": "ham", "text": "Hi team, the software testing session finished successfully. I will share the results this evening.", "split": "train"}, {"label": "ham", "text": "Hi Zainab, please check the assignment draft at four o'clock in the library. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "Dear customer, your monthly bank statement is ready. Please sign in through the official mobile app.", "split": "train"}, {"label": "spam", "text": "Exclusive investment opportunity with guaranteed returns. Deposit today and watch your money multiply.", "split": "train"}, {"label": "ham", "text": "Hi Hamza, please organise the group task list on Friday afternoon at the campus cafe. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Limited-time offer! You can receive a gift card. Please register now and collect your reward.", "split": "train"}, {"label": "ham", "text": "Hi Hassan, please discuss the research proposal tomorrow morning in the computer lab. Let me know if the time is suitable.", "split": "test"}, {"label": "spam", "text": "Exclusive deal! You can receive a holiday package. Please send your card details for delivery.", "split": "train"}, {"label": "spam", "text": "URGENT: Your bank account will be locked today. Verify your password immediately to avoid suspension.", "split": "test"}, {"label": "spam", "text": "Great news! You can receive a cash bonus. Please register now and collect your reward.", "split": "train"}, {"label": "spam", "text": "Limited-time offer! You can receive a free tablet. Please reply today before the offer expires.", "split": "train"}, {"label": "ham", "text": "The exam timetable has been published. Check your course code and room number carefully.", "split": "test"}, {"label": "spam", "text": "You are selected! You can receive a shopping voucher. Please enter your bank details to receive it.", "split": "train"}, {"label": "spam", "text": "Hot singles near you want to chat tonight. Join free and start messaging immediately.", "split": "train"}, {"label": "spam", "text": "Secret weight loss pills melt fat in one week. Order today and get two bottles free.", "split": "test"}, {"label": "ham", "text": "Hi Zainab, please review the project report after the seminar in the computer lab. Let me know if the time is suitable.", "split": "test"}, {"label": "ham", "text": "Thank you for your feedback. We have corrected the spelling errors in the updated document.", "split": "train"}, {"label": "ham", "text": "Hi Zainab, please update the meeting notes tomorrow morning in the study room. Let me know if the time is suitable.", "split": "test"}, {"label": "ham", "text": "Please confirm whether you can review the final report before the committee meeting.", "split": "train"}, {"label": "ham", "text": "Please join the online class using the link shared by your instructor on the portal.", "split": "train"}, {"label": "spam", "text": "You are selected! You can receive a jackpot prize. Please click the link and claim it now.", "split": "train"}, {"label": "ham", "text": "Hi Zainab, please plan the lab demonstration next Monday at the department office. Let me know if the time is suitable.", "split": "test"}, {"label": "ham", "text": "The finance office has processed your reimbursement. The amount will appear in your account tomorrow.", "split": "test"}, {"label": "ham", "text": "Hello, I have reviewed your document and added comments about the introduction and conclusion.", "split": "train"}, {"label": "ham", "text": "Hi Usman, please prepare the class presentation on Friday afternoon in the library. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Winner alert! You can receive a shopping voucher. Please confirm your password to unlock it.", "split": "train"}, {"label": "spam", "text": "Winner alert! You can receive free premium access. Please enter your bank details to receive it.", "split": "train"}, {"label": "spam", "text": "Act fast! You can receive a gift card. Please call our agent before midnight.", "split": "train"}, {"label": "ham", "text": "Hi Usman, please check the assignment draft this evening in the study room. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "The football practice session is cancelled today because of rain. We will meet again on Thursday.", "split": "train"}, {"label": "ham", "text": "Your appointment with the academic advisor is confirmed for Tuesday at eleven thirty.", "split": "train"}, {"label": "spam", "text": "Invest in this new coin before everyone else. Guaranteed ten times profit in one month.", "split": "train"}, {"label": "ham", "text": "Hi everyone, lunch is arranged in the cafeteria after the department meeting.", "split": "train"}, {"label": "ham", "text": "Hi Noor, please prepare the class presentation after lunch today in room eight. Let me know if the time is suitable.", "split": "train"}, {"label": "ham", "text": "The research group will discuss recent papers on language models during Friday's meeting.", "split": "train"}, {"label": "spam", "text": "Your subscription payment failed. Update your card information immediately or lose access today.", "split": "train"}, {"label": "spam", "text": "Your account has won loyalty points worth cash. Log in through this link and redeem them now.", "split": "train"}, {"label": "ham", "text": "Please bring your student card and fee receipt when you visit the administration office.", "split": "test"}, {"label": "ham", "text": "Thank you for attending the workshop. The certificate and presentation slides are attached to this email.", "split": "train"}, {"label": "ham", "text": "Hi Ayesha, please revise the final slides tomorrow morning at the campus cafe. Let me know if the time is suitable.", "split": "train"}, {"label": "spam", "text": "Great news! You can receive a gift card. Please send your card details for delivery.", "split": "train"}, {"label": "ham", "text": "Hi Bilal, I left my notebook in the classroom. Could you please bring it tomorrow morning?", "split": "train"}, {"label": "spam", "text": "Final chance! You can receive a jackpot prize. Please enter your bank details to receive it.", "split": "train"}, {"label": "spam", "text": "Buy followers and likes instantly. Cheap social media growth packages with a special discount today.", "split": "train"}, {"label": "ham", "text": "Your order has been delivered to the university reception. Please collect it with your ID card.", "split": "test"}, {"label": "spam", "text": "Act fast! You can receive a luxury watch. Please send your card details for delivery.", "split": "train"}, {"label": "ham", "text": "Dear applicant, thank you for applying. We will contact shortlisted candidates next week.", "split": "train"}, {"label": "ham", "text": "Our family dinner is on Sunday at seven. Please let me know if you can join us.", "split": "train"}, {"label": "spam", "text": "Free trial expires tonight. Enter payment details now to keep unlimited premium access forever.", "split": "train"}, {"label": "ham", "text": "Hello, the hotel reservation for the conference is confirmed for two nights.", "split": "train"}, {"label": "spam", "text": "You are selected for a $5,000 cash reward. Send your bank details now and receive payment instantly.", "split": "test"}] /* DATASET_END */;
+    const REPORT = /* REPORT_START */ {"dataset": {"description": "Built-in demonstration dataset (not a large real-world corpus)", "total_messages": 160, "ham_messages": 80, "spam_messages": 80}, "split": {"method": "Deterministic stratified split", "seed": 42, "test_ratio": 0.25, "train_messages": 120, "test_messages": 40, "train_ham": 60, "train_spam": 60, "test_ham": 20, "test_spam": 20}, "model": {"algorithm": "Multinomial Naive Bayes", "features": "Word unigrams and adjacent bigrams (counts)", "smoothing": "Laplace smoothing, alpha = 1.0", "vocabulary_size": 1165}, "metrics": {"accuracy": 0.95, "precision_spam": 0.9090909090909091, "recall_spam": 1.0, "f1_spam": 0.9523809523809523, "confusion_matrix": {"true_positive": 20, "false_positive": 2, "true_negative": 18, "false_negative": 0}}, "test_errors": [{"actual": "ham", "predicted": "spam", "text": "Please bring your student card and fee receipt when you visit the administration office.", "probabilities": {"ham": 0.1799081741332423, "spam": 0.8200918258667578}}, {"actual": "ham", "predicted": "spam", "text": "Your order has been delivered to the university reception. Please collect it with your ID card.", "probabilities": {"ham": 0.008356536483846207, "spam": 0.9916434635161537}}]} /* REPORT_END */;
+    const LABELS = ["ham", "spam"];
+    const STOP_WORDS = new Set([
+      "a", "an", "and", "are", "as", "at", "be", "by", "for", "from", "has",
+      "have", "i", "in", "is", "it", "of", "on", "or", "our", "that", "the",
+      "this", "to", "we", "will", "with", "you", "your"
+    ]);
+
+    const SAMPLE_SPAM = "Congratulations! You have won a free cash prize. Click the link now and enter your bank details to claim your reward before this limited offer expires.";
+    const SAMPLE_HAM = "Hi Ahmed, please bring the updated project report to tomorrow's department meeting in the library. We will review the presentation slides after lunch.";
+
+    const elements = {
+      message: document.getElementById("message"),
+      count: document.getElementById("count"),
+      alert: document.getElementById("alert"),
+      demoStatus: document.getElementById("demo-status"),
+      predictionBox: document.getElementById("prediction-box"),
+      prediction: document.getElementById("prediction"),
+      predictionNote: document.getElementById("prediction-note"),
+      spamBar: document.getElementById("spam-bar"),
+      hamBar: document.getElementById("ham-bar"),
+      spamValue: document.getElementById("spam-value"),
+      hamValue: document.getElementById("ham-value"),
+      wordList: document.getElementById("word-list")
+    };
+
+    function tokenize(text) {
+      return (text.toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)?/g) || [])
+        .filter(token => token.length >= 2 && !STOP_WORDS.has(token));
+    }
+
+    function extractFeatures(text) {
+      const tokens = tokenize(text);
+      const features = new Map();
+      tokens.forEach(token => features.set(token, (features.get(token) || 0) + 1));
+      for (let i = 0; i < tokens.length - 1; i += 1) {
+        const bigram = `${tokens[i]} ${tokens[i + 1]}`;
+        features.set(bigram, (features.get(bigram) || 0) + 1);
+      }
+      return features;
+    }
+
+    class MultinomialNaiveBayes {
+      constructor(alpha = 1.0) {
+        this.alpha = alpha;
+        this.classCounts = { ham: 0, spam: 0 };
+        this.featureCounts = { ham: new Map(), spam: new Map() };
+        this.totalFeatures = { ham: 0, spam: 0 };
+        this.vocabulary = new Set();
+      }
+
+      fit(messages) {
+        messages.forEach(message => {
+          const features = extractFeatures(message.text);
+          this.classCounts[message.label] += 1;
+          features.forEach((count, feature) => {
+            const current = this.featureCounts[message.label].get(feature) || 0;
+            this.featureCounts[message.label].set(feature, current + count);
+            this.totalFeatures[message.label] += count;
+            this.vocabulary.add(feature);
+          });
+        });
+        return this;
+      }
+
+      featureLogProbability(feature, label) {
+        const numerator = (this.featureCounts[label].get(feature) || 0) + this.alpha;
+        const denominator = this.totalFeatures[label] + this.alpha * this.vocabulary.size;
+        return Math.log(numerator / denominator);
+      }
+
+      predictProba(text) {
+        const features = extractFeatures(text);
+        const totalMessages = this.classCounts.ham + this.classCounts.spam;
+        const logScores = {};
+        LABELS.forEach(label => {
+          let score = Math.log(this.classCounts[label] / totalMessages);
+          features.forEach((count, feature) => {
+            score += count * this.featureLogProbability(feature, label);
+          });
+          logScores[label] = score;
+        });
+        const maximum = Math.max(logScores.ham, logScores.spam);
+        const expHam = Math.exp(logScores.ham - maximum);
+        const expSpam = Math.exp(logScores.spam - maximum);
+        const total = expHam + expSpam;
+        return { ham: expHam / total, spam: expSpam / total };
+      }
+
+      predict(text) {
+        const probabilities = this.predictProba(text);
+        return probabilities.spam >= probabilities.ham ? "spam" : "ham";
+      }
+
+      topIndicativeFeatures(text, label, limit = 7) {
+        const other = label === "ham" ? "spam" : "ham";
+        return [...extractFeatures(text).entries()]
+          .map(([feature, count]) => ({
+            feature,
+            count,
+            contribution: count * (
+              this.featureLogProbability(feature, label) -
+              this.featureLogProbability(feature, other)
+            )
+          }))
+          .filter(item => item.contribution > 0)
+          .sort((a, b) => b.contribution - a.contribution)
+          .slice(0, limit);
+      }
+    }
+
+    const trainingMessages = DATASET.filter(message => message.split === "train");
+    const testMessages = DATASET.filter(message => message.split === "test");
+    const model = new MultinomialNaiveBayes(1.0).fit(trainingMessages);
+
+    function evaluateModel() {
+      const confusion = { tp: 0, fp: 0, tn: 0, fn: 0 };
+      testMessages.forEach(message => {
+        const predicted = model.predict(message.text);
+        if (message.label === "spam" && predicted === "spam") confusion.tp += 1;
+        else if (message.label === "ham" && predicted === "spam") confusion.fp += 1;
+        else if (message.label === "ham" && predicted === "ham") confusion.tn += 1;
+        else confusion.fn += 1;
+      });
+      const total = confusion.tp + confusion.fp + confusion.tn + confusion.fn;
+      const accuracy = total ? (confusion.tp + confusion.tn) / total : 0;
+      const precision = confusion.tp + confusion.fp ? confusion.tp / (confusion.tp + confusion.fp) : 0;
+      const recall = confusion.tp + confusion.fn ? confusion.tp / (confusion.tp + confusion.fn) : 0;
+      const f1 = precision + recall ? 2 * precision * recall / (precision + recall) : 0;
+      return { accuracy, precision, recall, f1, confusion };
+    }
+
+    function percent(value, digits = 1) {
+      return `${(value * 100).toFixed(digits)}%`;
+    }
+
+    function renderEvaluation() {
+      const result = evaluateModel();
+      document.getElementById("stat-total").textContent = DATASET.length;
+      document.getElementById("stat-accuracy").textContent = percent(result.accuracy, 1);
+      document.getElementById("metric-accuracy").textContent = percent(result.accuracy, 2);
+      document.getElementById("metric-precision").textContent = result.precision.toFixed(4);
+      document.getElementById("metric-recall").textContent = result.recall.toFixed(4);
+      document.getElementById("metric-f1").textContent = result.f1.toFixed(4);
+      document.getElementById("cm-tn").textContent = result.confusion.tn;
+      document.getElementById("cm-fp").textContent = result.confusion.fp;
+      document.getElementById("cm-fn").textContent = result.confusion.fn;
+      document.getElementById("cm-tp").textContent = result.confusion.tp;
+      document.getElementById("fact-dataset").textContent =
+        `${DATASET.length} messages: ${DATASET.filter(m => m.label === "spam").length} spam and ${DATASET.filter(m => m.label === "ham").length} ham.`;
+      document.getElementById("fact-features").textContent =
+        `${model.vocabulary.size.toLocaleString()} learned word and bigram features.`;
+      document.getElementById("matrix-note").textContent =
+        `On the held-out test set, ${result.confusion.tp + result.confusion.tn} of ${testMessages.length} messages were classified correctly. ` +
+        `${result.confusion.fp} ham message(s) were marked spam and ${result.confusion.fn} spam message(s) were marked ham.`;
+      return result;
+    }
+
+    function updateCount() {
+      const text = elements.message.value;
+      const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      elements.count.textContent = `${text.length} characters · ${words} words`;
+    }
+
+    function showAlert(message) {
+      elements.alert.textContent = message;
+      elements.alert.classList.toggle("show", Boolean(message));
+    }
+
+    function resetResult() {
+      elements.predictionBox.className = "prediction-box";
+      elements.prediction.className = "prediction";
+      elements.prediction.textContent = "Ready";
+      elements.predictionNote.textContent = "Load a sample or paste a message, then press Classify Email.";
+      elements.spamBar.style.width = "50%";
+      elements.hamBar.style.width = "50%";
+      elements.spamValue.textContent = "50.0%";
+      elements.hamValue.textContent = "50.0%";
+      elements.wordList.innerHTML = '<span class="empty-words">After classification, the words that most influenced the decision will appear here.</span>';
+    }
+
+    function classify() {
+      const text = elements.message.value.trim();
+      const tokens = tokenize(text);
+      if (!text || text.length < 12 || tokens.length < 3) {
+        showAlert("Please enter a longer email or message with at least three meaningful words so the model has enough evidence to classify it.");
+        elements.message.focus();
+        return null;
+      }
+      showAlert("");
+      const probabilities = model.predictProba(text);
+      const prediction = probabilities.spam >= probabilities.ham ? "spam" : "ham";
+      const confidence = probabilities[prediction];
+
+      elements.predictionBox.className = `prediction-box ${prediction}`;
+      elements.prediction.className = `prediction ${prediction}`;
+      elements.prediction.textContent = prediction;
+      elements.predictionNote.textContent = prediction === "spam"
+        ? `This message looks like unwanted or suspicious email. Model confidence: ${percent(confidence, 1)}.`
+        : `This message looks like legitimate email. Model confidence: ${percent(confidence, 1)}.`;
+      elements.spamBar.style.width = percent(probabilities.spam, 2);
+      elements.hamBar.style.width = percent(probabilities.ham, 2);
+      elements.spamValue.textContent = percent(probabilities.spam, 1);
+      elements.hamValue.textContent = percent(probabilities.ham, 1);
+
+      const indicative = model.topIndicativeFeatures(text, prediction);
+      elements.wordList.innerHTML = indicative.length
+        ? indicative.map(item =>
+            `<span class="word-chip">${escapeHtml(item.feature)} <small>×${item.count}</small></span>`
+          ).join("")
+        : '<span class="empty-words">No strong indicative words were found; the decision is based mainly on the overall word pattern.</span>';
+      return { prediction, probabilities, indicative };
+    }
+
+    function escapeHtml(value) {
+      return value.replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+      }[character]));
+    }
+
+    function loadSample(type) {
+      elements.message.value = type === "spam" ? SAMPLE_SPAM : SAMPLE_HAM;
+      elements.demoStatus.classList.remove("show");
+      updateCount();
+      classify();
+    }
+
+    function wait(milliseconds) {
+      return new Promise(resolve => setTimeout(resolve, milliseconds));
+    }
+
+    async function runFullDemo() {
+      const status = elements.demoStatus;
+      status.classList.add("show");
+      status.textContent = "Full demo step 1 of 3: loading an obvious spam email and classifying it...";
+      elements.message.value = SAMPLE_SPAM;
+      updateCount();
+      classify();
+      await wait(1500);
+      status.textContent = "Full demo step 2 of 3: loading a legitimate university email and classifying it...";
+      elements.message.value = SAMPLE_HAM;
+      updateCount();
+      classify();
+      await wait(1500);
+      status.textContent = "Full demo step 3 of 3: showing the held-out test metrics and confusion matrix below.";
+      const evaluation = document.getElementById("evaluation");
+      evaluation.scrollIntoView({ behavior: "smooth", block: "center" });
+      evaluation.classList.remove("highlight");
+      void evaluation.offsetWidth;
+      evaluation.classList.add("highlight");
+      await wait(1800);
+      status.textContent = "Full demo complete: spam detected, ham detected, and evaluation metrics displayed.";
+    }
+
+
+    const MAX_UPLOAD_BYTES = 1000000;
+    const SAMPLE_EML = `From: Prize Centre <winner@prize-centre.example>
+To: Student <student@example.edu>
+Subject: Congratulations! Claim your free cash prize now
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html><body><h1>You are our lucky winner!</h1>
+<p>Claim your <strong>free cash prize</strong> and bonus reward today.</p>
+<p>Enter your bank details now before this limited offer expires.</p></body></html>`;
+    const SAMPLE_TXT = `From: Department Office <office@university.example>
+Subject: Project report meeting tomorrow
+
+Hi Ahmed,
+
+Please bring the updated project report to tomorrow's department meeting in the library. We will review the presentation slides and assignment progress after lunch.
+
+Thank you,
+Department Office`;
+
+    function validateUploadFile(file) {
+      const name = file && file.name ? file.name : "";
+      const extension = name.includes(".") ? `.${name.split(".").pop().toLowerCase()}` : "";
+      if (![".txt", ".eml"].includes(extension)) throw new Error("Only .txt and .eml email files are supported.");
+      if (!file.size) throw new Error("The selected file is empty.");
+      if (file.size > MAX_UPLOAD_BYTES) throw new Error("The selected file is larger than the 1 MB upload limit.");
+      return extension;
+    }
+
+    function decodeQuotedPrintable(value) {
+      const binary = value.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+      try { return decodeURIComponent(escape(binary)); } catch { return binary; }
+    }
+
+    function decodeBase64Text(value) {
+      try {
+        const binary = atob(value.replace(/\s/g, ""));
+        const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+        return new TextDecoder("utf-8").decode(bytes);
+      } catch { return value; }
+    }
+
+    function stripHtml(value) {
+      const documentValue = new DOMParser().parseFromString(value, "text/html");
+      documentValue.querySelectorAll("script, style").forEach(node => node.remove());
+      return (documentValue.body ? documentValue.body.textContent : value)
+        .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+    }
+
+    function parseHeaders(raw) {
+      const normalized = raw.replace(/\r\n/g, "\n").replace(/\n[ \t]+/g, " ");
+      const splitAt = normalized.indexOf("\n\n");
+      const headerText = splitAt >= 0 ? normalized.slice(0, splitAt) : "";
+      const body = splitAt >= 0 ? normalized.slice(splitAt + 2) : normalized;
+      const headers = {};
+      headerText.split("\n").forEach(line => {
+        const match = line.match(/^([^:]+):\s*(.*)$/);
+        if (match) headers[match[1].trim().toLowerCase()] = match[2].trim();
+      });
+      return { headers, body };
+    }
+
+    function decodeMimeBody(body, headers) {
+      const encoding = (headers["content-transfer-encoding"] || "").toLowerCase();
+      let decoded = body;
+      if (encoding.includes("quoted-printable")) decoded = decodeQuotedPrintable(body);
+      if (encoding.includes("base64")) decoded = decodeBase64Text(body);
+      if ((headers["content-type"] || "").toLowerCase().includes("text/html")) decoded = stripHtml(decoded);
+      return decoded.trim();
+    }
+
+    function parseEmailText(raw, filename) {
+      const extension = filename.toLowerCase().endsWith(".eml") ? ".eml" : ".txt";
+      let sender = "";
+      let subject = "";
+      let body = raw.trim();
+      if (extension === ".eml") {
+        const parsed = parseHeaders(raw);
+        sender = parsed.headers.from || "";
+        subject = parsed.headers.subject || "";
+        const contentType = parsed.headers["content-type"] || "";
+        const boundaryMatch = contentType.match(/boundary="?([^";]+)"?/i);
+        if (boundaryMatch) {
+          const parts = parsed.body.split(`--${boundaryMatch[1]}`).slice(1)
+            .map(part => part.replace(/^--\s*$/, "").trim()).filter(Boolean)
+            .map(part => parseHeaders(part));
+          const plain = parts.find(part => (part.headers["content-type"] || "text/plain").toLowerCase().includes("text/plain"));
+          const htmlPart = parts.find(part => (part.headers["content-type"] || "").toLowerCase().includes("text/html"));
+          const chosen = plain || htmlPart || parts[0];
+          body = chosen ? decodeMimeBody(chosen.body, chosen.headers) : "";
+        } else {
+          body = decodeMimeBody(parsed.body, parsed.headers);
+        }
+      } else {
+        const lines = raw.replace(/\r\n/g, "\n").split("\n");
+        const bodyLines = [];
+        let inHeaders = true;
+        lines.forEach(line => {
+          if (inHeaders) {
+            const match = line.match(/^(From|Subject)\s*:\s*(.*)$/i);
+            if (match) {
+              if (match[1].toLowerCase() === "from") sender = match[2].trim();
+              else subject = match[2].trim();
+              return;
+            }
+            if (!line.trim() && (sender || subject)) { inHeaders = false; return; }
+            inHeaders = false;
+          }
+          bodyLines.push(line);
+        });
+        body = bodyLines.join("\n").trim();
+        if (body.includes("<") && body.includes(">")) body = stripHtml(body);
+      }
+      const classificationText = [subject, body].filter(Boolean).join("\n").trim();
+      if (!classificationText) throw new Error("No readable email subject or body was found in the file.");
+      return { filename, sender, subject, body, classificationText };
+    }
+
+    function showUploadError(message) {
+      const alertBox = document.getElementById("upload-alert");
+      alertBox.textContent = message;
+      alertBox.classList.toggle("show", Boolean(message));
+    }
+
+    function displayParsedEmail(parsed, sizeLabel) {
+      document.getElementById("file-preview").classList.add("show");
+      document.getElementById("file-name").textContent = parsed.filename;
+      document.getElementById("file-meta").textContent =
+        `${sizeLabel} · From: ${parsed.sender || "Not provided"} · Subject: ${parsed.subject || "No subject"}`;
+      document.getElementById("file-body").textContent = parsed.body || parsed.classificationText;
+      elements.message.value = parsed.classificationText;
+      updateCount();
+      classify();
+    }
+
+    async function handleUploadedFile(file) {
+      try {
+        validateUploadFile(file);
+        const raw = await file.text();
+        const parsed = parseEmailText(raw, file.name);
+        showUploadError("");
+        displayParsedEmail(parsed, `${(file.size / 1024).toFixed(1)} KB`);
+      } catch (error) {
+        showUploadError(error.message || "The file could not be read.");
+      }
+    }
+
+    function loadSampleFile(kind) {
+      const isEml = kind === "eml";
+      const raw = isEml ? SAMPLE_EML : SAMPLE_TXT;
+      const filename = isEml ? "spam-example.eml" : "ham-example.txt";
+      try {
+        const parsed = parseEmailText(raw, filename);
+        showUploadError("");
+        displayParsedEmail(parsed, "Built-in sample file");
+      } catch (error) {
+        showUploadError(error.message);
+      }
+    }
+
+    const INBOX_EMAILS = [
+      { from: "Prize Centre", subject: "You won a free cash prize", body: "Congratulations lucky winner. Claim your free cash prize and bonus reward now. Enter your bank details before this limited offer expires." },
+      { from: "Department Office", subject: "Project report meeting tomorrow", body: "Please bring the updated project report to tomorrow's department meeting in the library. We will review the presentation slides after lunch." },
+      { from: "Account Security Team", subject: "Urgent account verification required", body: "Your account will be closed today. Click the link immediately and enter your password and bank card details to verify your account." },
+      { from: "University Library", subject: "Book due next Monday", body: "Your library book is due next Monday. You can renew it online or return it to the library desk during opening hours." },
+      { from: "Mega Deals", subject: "Huge discount and free gift today", body: "Limited offer! Buy now to receive a free gift, cash bonus and special discount. Send payment details immediately to claim this deal." },
+      { from: "Project Supervisor", subject: "Updated presentation slides", body: "Please revise the final presentation slides and send the project report before Friday. Our group meeting is scheduled in the computer lab." },
+      { from: "Investment Experts", subject: "Double your money this week", body: "Invest now and double your money with guaranteed profit. Send your bank account details today to receive the investment bonus." },
+      { from: "Examination Office", subject: "Final examination schedule", body: "The final examination schedule has been published on the student portal. Please check your course dates and arrive thirty minutes early." }
+    ];
+    let inboxIndex = 0;
+    let inboxTimer = null;
+    let inboxCounts = { spam: 0, ham: 0 };
+
+    function updateInboxCounts() {
+      document.getElementById("inbox-total").textContent = `${inboxIndex} received`;
+      document.getElementById("inbox-spam-count").textContent = `${inboxCounts.spam} spam`;
+      document.getElementById("inbox-ham-count").textContent = `${inboxCounts.ham} ham`;
+    }
+
+    function selectInboxEmail(email, result, item) {
+      document.querySelectorAll(".inbox-item").forEach(node => node.classList.remove("selected"));
+      if (item) item.classList.add("selected");
+      elements.message.value = `${email.subject}\n${email.body}`;
+      updateCount();
+      classify();
+      const detail = document.getElementById("inbox-detail");
+      detail.classList.add("show");
+      detail.innerHTML = `<strong>${escapeHtml(email.subject)}</strong><br>` +
+        `<span>From: ${escapeHtml(email.from)} · Prediction: <strong>${result.prediction.toUpperCase()}</strong> · Confidence: ${percent(result.confidence, 1)}</span><br><br>${escapeHtml(email.body)}`;
+    }
+
+    function addNextInboxEmail() {
+      if (inboxIndex >= INBOX_EMAILS.length) {
+        pauseInbox();
+        document.getElementById("inbox-toggle").textContent = "Simulation Complete";
+        document.getElementById("inbox-toggle").disabled = true;
+        return null;
+      }
+      const email = INBOX_EMAILS[inboxIndex];
+      const text = `${email.subject}\n${email.body}`;
+      const probabilities = model.predictProba(text);
+      const prediction = probabilities.spam >= probabilities.ham ? "spam" : "ham";
+      const result = { prediction, probabilities, confidence: probabilities[prediction] };
+      inboxIndex += 1;
+      inboxCounts[prediction] += 1;
+      const empty = document.getElementById("inbox-empty");
+      if (empty) empty.remove();
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "inbox-item";
+      item.innerHTML = `<span><span class="inbox-from">${escapeHtml(email.from)}</span>` +
+        `<span class="inbox-subject">${escapeHtml(email.subject)}</span>` +
+        `<span class="inbox-snippet">${escapeHtml(email.body.slice(0, 105))}...</span></span>` +
+        `<span class="class-badge ${prediction}">${prediction} · ${percent(result.confidence, 0)}</span>`;
+      item.addEventListener("click", () => selectInboxEmail(email, result, item));
+      document.getElementById("inbox-feed").prepend(item);
+      updateInboxCounts();
+      selectInboxEmail(email, result, item);
+      if (inboxIndex >= INBOX_EMAILS.length && inboxTimer) {
+        pauseInbox();
+        document.getElementById("inbox-toggle").textContent = "Simulation Complete";
+        document.getElementById("inbox-toggle").disabled = true;
+      }
+      return result;
+    }
+
+    function pauseInbox() {
+      if (inboxTimer) clearInterval(inboxTimer);
+      inboxTimer = null;
+      const toggle = document.getElementById("inbox-toggle");
+      if (!toggle.disabled) toggle.textContent = inboxIndex ? "Resume Live Inbox" : "Start Live Inbox";
+    }
+
+    function toggleInbox() {
+      if (inboxTimer) { pauseInbox(); return; }
+      addNextInboxEmail();
+      if (inboxIndex < INBOX_EMAILS.length) {
+        document.getElementById("inbox-toggle").textContent = "Pause Live Inbox";
+        inboxTimer = setInterval(addNextInboxEmail, 2000);
+      }
+    }
+
+    function resetInbox() {
+      pauseInbox();
+      inboxIndex = 0;
+      inboxCounts = { spam: 0, ham: 0 };
+      const toggle = document.getElementById("inbox-toggle");
+      toggle.disabled = false;
+      toggle.textContent = "Start Live Inbox";
+      document.getElementById("inbox-feed").innerHTML =
+        '<div class="inbox-empty" id="inbox-empty">Press <strong>Start Live Inbox</strong>. A new sample email will arrive every two seconds and receive a Spam or Ham badge automatically.</div>';
+      document.getElementById("inbox-detail").classList.remove("show");
+      updateInboxCounts();
+    }
+
+    document.getElementById("classify").addEventListener("click", classify);
+    document.getElementById("sample-spam").addEventListener("click", () => loadSample("spam"));
+    document.getElementById("sample-ham").addEventListener("click", () => loadSample("ham"));
+    document.getElementById("full-demo").addEventListener("click", runFullDemo);
+    document.getElementById("clear").addEventListener("click", () => {
+      elements.message.value = "";
+      elements.demoStatus.classList.remove("show");
+      showAlert("");
+      updateCount();
+      resetResult();
+      elements.message.focus();
+    });
+    elements.message.addEventListener("input", () => {
+      updateCount();
+      if (elements.message.value.trim()) showAlert("");
+    });
+    elements.message.addEventListener("keydown", event => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") classify();
+    });
+
+
+    const uploadZone = document.getElementById("upload-zone");
+    const fileInput = document.getElementById("file-input");
+    document.getElementById("choose-file").addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files.length) handleUploadedFile(fileInput.files[0]);
+      fileInput.value = "";
+    });
+    ["dragenter", "dragover"].forEach(eventName => uploadZone.addEventListener(eventName, event => {
+      event.preventDefault();
+      uploadZone.classList.add("dragging");
+    }));
+    ["dragleave", "drop"].forEach(eventName => uploadZone.addEventListener(eventName, event => {
+      event.preventDefault();
+      uploadZone.classList.remove("dragging");
+    }));
+    uploadZone.addEventListener("drop", event => {
+      const file = event.dataTransfer.files[0];
+      if (file) handleUploadedFile(file);
+    });
+    document.getElementById("sample-eml").addEventListener("click", () => loadSampleFile("eml"));
+    document.getElementById("sample-txt").addEventListener("click", () => loadSampleFile("txt"));
+    document.getElementById("inbox-toggle").addEventListener("click", toggleInbox);
+    document.getElementById("inbox-reset").addEventListener("click", resetInbox);
+    window.__spamDemo = { parseEmailText, validateUploadFile, addNextInboxEmail, resetInbox };
+    renderEvaluation();
+    updateInboxCounts();
+    updateCount();
+
+    // Deterministic states used for real local screenshots and classroom rehearsal.
+    const state = new URLSearchParams(window.location.search).get("state");
+    if (state === "spam") loadSample("spam");
+    if (state === "ham") loadSample("ham");
+    if (state === "metrics") {
+      loadSample("spam");
+      setTimeout(() => window.scrollTo(0, document.getElementById("evaluation").offsetTop - 12), 80);
+    }
+    if (state === "demo") runFullDemo();
+    if (state === "upload") {
+      loadSampleFile("eml");
+      setTimeout(() => window.scrollTo(0, document.getElementById("upload-inbox").offsetTop - 12), 80);
+    }
+    if (state === "inbox") {
+      for (let i = 0; i < 6; i += 1) addNextInboxEmail();
+      pauseInbox();
+      setTimeout(() => window.scrollTo(0, document.getElementById("upload-inbox").offsetTop - 12), 80);
+    }
+  </script>
+</body>
+</html>

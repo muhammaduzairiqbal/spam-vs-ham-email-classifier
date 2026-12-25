@@ -1,0 +1,57 @@
+{
+  "dataset": {
+    "description": "Built-in demonstration dataset (not a large real-world corpus)",
+    "total_messages": 160,
+    "ham_messages": 80,
+    "spam_messages": 80
+  },
+  "split": {
+    "method": "Deterministic stratified split",
+    "seed": 42,
+    "test_ratio": 0.25,
+    "train_messages": 120,
+    "test_messages": 40,
+    "train_ham": 60,
+    "train_spam": 60,
+    "test_ham": 20,
+    "test_spam": 20
+  },
+  "model": {
+    "algorithm": "Multinomial Naive Bayes",
+    "features": "Word unigrams and adjacent bigrams (counts)",
+    "smoothing": "Laplace smoothing, alpha = 1.0",
+    "vocabulary_size": 1165
+  },
+  "metrics": {
+    "accuracy": 0.95,
+    "precision_spam": 0.9090909090909091,
+    "recall_spam": 1.0,
+    "f1_spam": 0.9523809523809523,
+    "confusion_matrix": {
+      "true_positive": 20,
+      "false_positive": 2,
+      "true_negative": 18,
+      "false_negative": 0
+    }
+  },
+  "test_errors": [
+    {
+      "actual": "ham",
+      "predicted": "spam",
+      "text": "Please bring your student card and fee receipt when you visit the administration office.",
+      "probabilities": {
+        "ham": 0.1799081741332423,
+        "spam": 0.8200918258667578
+      }
+    },
+    {
+      "actual": "ham",
+      "predicted": "spam",
+      "text": "Your order has been delivered to the university reception. Please collect it with your ID card.",
+      "probabilities": {
+        "ham": 0.008356536483846207,
+        "spam": 0.9916434635161537
+      }
+    }
+  ]
+}
