@@ -1,0 +1,13 @@
+From: Prize Centre <winner@prize-centre.example>
+To: Student <student@example.edu>
+Subject: Congratulations! Claim your free cash prize now
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html>
+  <body>
+    <h1>You are our lucky winner!</h1>
+    <p>Claim your <strong>free cash prize</strong> and bonus reward today.</p>
+    <p>Enter your bank details now before this limited offer expires.</p>
+  </body>
+</html>

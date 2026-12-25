@@ -1,0 +1,9 @@
+From: Department Office <office@university.example>
+Subject: Project report meeting tomorrow
+
+Hi Ahmed,
+
+Please bring the updated project report to tomorrow's department meeting in the library. We will review the presentation slides and assignment progress after lunch.
+
+Thank you,
+Department Office
